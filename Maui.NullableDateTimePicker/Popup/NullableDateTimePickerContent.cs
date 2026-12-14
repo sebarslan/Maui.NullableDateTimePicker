@@ -20,6 +20,7 @@ internal class NullableDateTimePickerContent : ContentView
     private ActivityIndicator _activityIndicator;
     private Grid _popupContentGrid;
     private Grid _mainContentArea;
+    private Button? _todayButton;
     private Button _okButton;
     private Button _cancelButton;
     private Button _clearButton;
@@ -182,6 +183,11 @@ internal class NullableDateTimePickerContent : ContentView
             Margin = new Thickness(-_options.PopupPadding.Left, -_options.PopupPadding.Top, -_options.PopupPadding.Right, 0),
             HorizontalOptions = LayoutOptions.Fill,
             VerticalOptions = LayoutOptions.Fill,
+            ColumnDefinitions =
+            {
+                new ColumnDefinition { Width = GridLength.Star },
+                new ColumnDefinition { Width = GridLength.Auto }
+            },
             RowDefinitions =
             {
                 new RowDefinition { Height = new GridLength(1, GridUnitType.Auto) },
@@ -253,10 +259,37 @@ internal class NullableDateTimePickerContent : ContentView
             _selectedDateLabel.SetBinding(Label.TextColorProperty, _options.HeaderForeThemeColor.GetBinding());
         }
 
-        headerGrid.Add(_selectedYearLabel);
-        headerGrid.SetRow(_selectedYearLabel, 0);
-        headerGrid.Add(_selectedDateLabel);
-        headerGrid.SetRow(_selectedDateLabel, 1);
+        headerGrid.Add(_selectedYearLabel, 0, 0);
+        headerGrid.Add(_selectedDateLabel, 0, 1);
+        headerGrid.SetColumnSpan(_selectedDateLabel, 2);
+
+        if (_options.Mode != PickerModes.Time)
+        {
+            _todayButton = new Button
+            {
+                AutomationId = _options.AutomationId + "_CalendarTodayButton",
+                Text = Utilities.GetTranslateText(_options.Translations, "Today", "Today"),
+                BackgroundColor = Colors.Transparent,
+                BorderWidth = 0,
+                FontSize = 14,
+                Padding = new Thickness(10, 4),
+                HorizontalOptions = LayoutOptions.End,
+                VerticalOptions = LayoutOptions.Center
+            };
+
+            if (_options.HeaderForeColor != null)
+            {
+                _todayButton.TextColor = _options.HeaderForeColor;
+            }
+            else if (_options.HeaderForeThemeColor != null)
+            {
+                _todayButton.SetBinding(Button.TextColorProperty, _options.HeaderForeThemeColor.GetBinding());
+            }
+
+            _todayButton.Clicked += OnTodayButtonClicked;
+            headerGrid.Add(_todayButton, 1, 0);
+        }
+
         _mainContentArea.Add(headerGrid);
 
         #endregion //header
@@ -1151,11 +1184,7 @@ internal class NullableDateTimePickerContent : ContentView
                     }
                 }
 
-                // If the last row is empty, set its height to 0
-                if (lastRowEmpty)
-                {
-                    _daysGrid.RowDefinitions[6].Height = new GridLength(0);
-                }
+                _daysGrid.RowDefinitions[6].Height = lastRowEmpty ? new GridLength(0) : GridLength.Star;
 
                 UpdateCurrentDateAndControls(_currentDate);
             }
@@ -1236,7 +1265,7 @@ internal class NullableDateTimePickerContent : ContentView
                 _minutesPicker.SelectedItem = _minutes?.FirstOrDefault(x => x.Value == _currentDate.Minute);
 
                 if (_options.Is12HourFormat)
-                    _amPmPicker.SelectedItem = _amPmList?.FirstOrDefault(x => x == _currentDate.ToString("tt", CultureInfo.InvariantCulture));
+                    _amPmPicker.SelectedIndex = _currentDate.Hour < 12 ? 0 : 1;
             }
 
             if (_monthYearLabel != null)
@@ -1266,6 +1295,9 @@ internal class NullableDateTimePickerContent : ContentView
             _selectedDateLabel.Text = selectedDateText;
             _selectedYearLabel.Text = _currentDate.Year.ToString() ?? "";
 
+            if (_todayButton != null)
+                _todayButton.IsEnabled = GetTodaySelection().HasValue;
+
             SetCurrentDayStyle(_currentDate.Day.ToString());
         });
     }
@@ -1291,6 +1323,40 @@ internal class NullableDateTimePickerContent : ContentView
     }
 
 
+
+    private DateTime? GetTodaySelection()
+    {
+        var today = DateTime.Today;
+        var selection = today.Add(_currentDate.TimeOfDay);
+
+        // Date mode can select the boundary day even when its hidden time needs adjustment.
+        if (_options.Mode == PickerModes.Date && !DayDisabled(today.Year, today.Month, today.Day))
+        {
+            if (selection < _minDate)
+                selection = _minDate;
+            else if (selection > _maxDate)
+                selection = _maxDate;
+        }
+
+        return selection >= _minDate && selection <= _maxDate ? selection : null;
+    }
+
+    private async void OnTodayButtonClicked(object? sender, EventArgs e)
+    {
+        if (isClockDisplaying || sender is not Button button)
+            return;
+
+        if (GetTodaySelection() is not DateTime today)
+        {
+            button.IsEnabled = false;
+            return;
+        }
+
+        HideYearsSelectList();
+        HideMonthListView();
+        _currentDate = today;
+        await BuildCalendar();
+    }
 
     internal void OnClearButtonClicked(object sender, EventArgs e)
     {
@@ -1519,6 +1585,11 @@ internal class NullableDateTimePickerContent : ContentView
             HideYearsSelectList();
             HideMonthListView();
             isClockDisplaying = !isClockDisplaying;
+            if (_todayButton != null)
+            {
+                _todayButton.IsVisible = !isClockDisplaying;
+                _todayButton.IsEnabled = GetTodaySelection().HasValue;
+            }
             _nullableDateTimePickerClockView ??= await InitClockBlock();
 
             ShowView(isClockDisplaying);
@@ -1624,7 +1695,7 @@ internal class NullableDateTimePickerContent : ContentView
         HideMonthListView();
 
         var monthsSelectList = (SelectList)sender;
-        if (monthsSelectList.SelectedItem is not MonthModel selectedMonth)
+        if (monthsSelectList.SelectedItem is not MonthModel selectedMonth || selectedMonth.Number == _currentDate.Month)
             return;
 
         await SetCurrentDateAndRebuildCalendar(_currentDate.Year, selectedMonth.Number, _currentDate.Day);

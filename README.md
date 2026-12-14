@@ -1,4 +1,4 @@
-# Maui Nullable and Clearable DateTimePicker
+﻿# Maui Nullable and Clearable DateTimePicker
 The Nullable DateTimePicker is a custom calendar control for selecting a nullable date and time value in a .NET MAUI application. It provides a consistent and platform-independent user interface for selecting dates, and allows the user to clear the value if needed.
 
 
@@ -289,6 +289,7 @@ More examples, please see the samples project
 | OK | OK button text in the dialog action buttons. If property 'OkButtonText' is not set. | OK |
 | Cancel | Cancel button text in the dialog action buttons. If property 'CancelButtonText' is not set. | Cancel |
 | Clear | Clear button text in the dialog action buttons. If property 'ClearButtonText' is not set. | Clear |
+| Today | Today button text in the calendar header. | Today |
 
 
 # Events
