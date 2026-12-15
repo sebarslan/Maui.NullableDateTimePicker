@@ -413,6 +413,10 @@ on ios, android, windows, maccatalyst
 
 # Changelog
 
+### 3.1.8
+- Added a Today button to the Date and DateTime calendar header in both the standard popup and CreateContent. The button is hidden in the clock view and in Time mode. #50 (thanks @meyerdominik)
+
+
 ### 3.1.7
 - Added .NET 11.0 support
 - Added drag-to-select support to the analog time picker. The selected hour or minute updates as you drag with a finger or mouse. Releasing keeps the final value and switches to the next selection mode.
